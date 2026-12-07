@@ -1,0 +1,501 @@
+---
+title: 'Microsimulation Methods in Demography: Fertility application'
+subtitle: "Lab 2: Building the engine"
+author: "Daniel Ciganda, Henrik-Alexander Schubert, Julia Hellstrand, Facundo Morini"
+date: "2026-05-31"
+output:
+  pdf_document: default
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, eval = FALSE)
+```
+
+# Preliminarities
+
+```{r}
+# Load the plotting functions
+source(file.path("..", "..", "common", "plot_fun.R")) 
+
+```
+
+
+Load the Hutterite data:
+```{r}
+asfrs_ht <- read.csv(file.path("..", "..", "data", "asfrs_ht.csv"),
+                     header = TRUE)
+```
+
+# Adding the age-specific fecundity pattern
+The goal of this lab is to implement a model of the reproductive process for a cohort of women in a natural-fertility regime in which fecundity varies by age.
+
+
+```{r}
+# Number of women in the simulated cohort.
+n <- 8
+```
+
+# Fecundability: age pattern
+The probability of conceiving has a strong age pattern. It is zero before puberty, rises rapidly to a high level in the early twenties, and declines toward zero by around age 50.
+
+We model this age pattern with a simple Bernstein-polynomial expression. The aim is to generate a flexible family of curves with very few parameters.
+
+First, we define the maximum and minimum age of conception.
+
+```{r}
+# Reproductive ages from 10 to 50, in months.
+a_min <- 10 * 12
+a_max <- 50 * 12
+```
+
+Now, we apply the Bernstein-polynomial expression:
+```{r}
+# Scale age to the [0, 1] interval.
+a_s <- 0:(a_max - a_min - 1) / (a_max - a_min - 1)
+
+# Define the two polynomial bases.
+b1 <- 3 * a_s * (1 - a_s)^2
+b2 <- 3 * a_s^2 * (1 - a_s)
+
+# Initial values for the coefficients.
+beta1 <- 0.42
+beta2 <- -0.06
+```
+
+
+> Exercise: Create `phi`, a vector with the monthly probability of conception from ages 10:50
+
+```{r}
+phi <- NA
+
+plot((0:(a_max - 1)) / 12, c(rep(0, a_min),phi), ylim = c(0, 0.25),
+     xlab = "Age", ylab = "Monthly conception probability")
+```
+
+
+We explore how the age pattern of conception probability changes when you modify the coefficient values.
+
+```{r}
+beta1_1 <- 0.322
+beta2_1 <- -0.008
+lines((a_min:(a_max - 1)) / 12, b1 * beta1_1 + b2 * beta2_1, col = "red")
+```
+
+
+```{r}
+beta1_2 <- 0.52
+beta2_2 <- -0.12
+lines((a_min:(a_max - 1)) / 12, b1 * beta1_2 + b2 * beta2_2, col = "blue")
+```
+
+We will treat all negative values as zero
+
+>  Exercise: Which part of the age pattern of phi is most affected by each coefficient?
+
+# Age at marriage and individual exposure
+
+As in the previous lab, marriage marks the start of exposure in the natural-fertility setting.
+
+```{r, include }
+mu_m <- 20.3
+sigma_m <- 1.18
+```
+
+
+```{r}
+sdlog <- sqrt(log1p((sigma_m / mu_m)^2))
+meanlog <- log(mu_m) - 0.5 * sdlog^2
+```
+
+
+> Exercise: Simulate ages at marriage for 8 women, expressed in months. Use Integers.
+
+```{r}
+wt_m <- 
+```
+
+
+
+> Exercise: For the first woman, create the vector of monthly conception probabilities that starts at marriage.
+
+```{r}
+
+phi_one <- 
+  
+plot((wt_m[1]):(length(phi)) / 12, phi_one, type = "l", lwd = 3,
+     xlab = "Age", ylab = "Monthly conception probability", bty = "n",
+     main = "Exposure schedule for one woman")
+
+abline(v = wt_m[1] / 12, lty = 3, lwd =2, col = "red")
+
+text(x = wt_m[1] / 12,
+     y = max(phi_one, na.rm = TRUE) * 0.7,
+     labels = "Marriage",
+     pos = 4,
+     col = "red")
+```
+
+     
+# Simulating a single trajectory
+
+Now we simulate one reproductive history. Each month has one Bernoulli trial:
+
+$$
+runif(1) < \textrm{monthly probability of conception}
+$$
+
+After conception, we block the months of pregnancy plus post-partum.  We again define a fixed post-partum non-susceptible period, in months.
+
+```{r}
+delta <- 6 
+block_length <- as.integer(round(9 + delta)) - 1L
+
+```
+ 
+
+> Exercise: Use a for loop to identify conceptions for the first woman. Store conceptions as months since birth.
+
+```{r}
+wt_c_one <- integer(0L)
+
+for (#complete) {
+  
+  # If this month is blocked, skip it.
+  if (#complete) {
+    next
+  }
+  
+  # Bernoulli conception draw for this month.
+  if (#complete) {
+    
+    # Convert exposure-month t to absolute month since birth.
+    wtc <- #complete
+    wt_c_one <- c(wt_c_one, wtc)
+    
+    # Remove the woman from risk during pregnancy + post-partum
+    # non-susceptibility.
+    
+    #complete <- NA
+  }
+}
+
+```
+
+
+Estimate the age at conception and age at birth.
+```{r}
+wt_b_one <- wt_c_one + 9L
+
+
+hst_one <- data.frame(id = 1,
+                      edad = wt_b_one / 12,
+                      paridad = seq_along(wt_b_one))
+
+plot_hst(hst_one, c(0.5, 1.5), 1)
+```
+
+
+
+
+
+# From one woman to a cohort
+The full model uses exactly the same logic, but each woman has her own exposure schedule. We store these schedules in a list.
+
+```{r}
+phi_i <- lapply(wt_m, function(x) phi[x:length(phi)])
+
+```
+
+
+> Exercise: Inspect `phi_i`. What does each element contain? Why do the elements have different lengths?
+
+
+Now we loop over exposure time. At each time step, we draw conceptions for all women who are still in their exposure windows and not blocked.
+
+> Exercise: identify the woman with the longest exposure `maxt <- max(lengths(phi_i))`
+
+```{r}
+id <- integer(0L)   # id of women who conceive
+wt_c <- integer(0L) # absolute conception month since birth
+
+
+for (t in 1:maxt) {
+  
+  # Current probability for each woman. 
+  # Values beyond each woman's exposure window are NA and ignored by which().
+  phi_t <- vapply(phi_i, `[`, t, FUN.VALUE = numeric(1))
+  
+  # Women who conceive this month.
+  ids <- #complete
+  
+  if (length(ids) != 0) {
+    
+    # Absolute month of conception = marriage month - 1 + exposure-month offset.
+    wts <- #complete
+    id <- c(id, ids)
+    wt_c <- c(wt_c, wts)
+    
+    # After conception, block gestation plus post-partum non-susceptibility.
+    blk <- as.integer(round(9 + delta)) - 1L
+    phi_i[ids] <- lapply(phi_i[ids], function(x) {
+      x[t:min(length(x), t + blk)] <- NA
+      x
+    })
+  }
+}
+```
+
+
+
+
+> Exercise: Convert conceptions to births.
+
+```{r}
+wt_b <- #complete
+
+hst <- data.frame(id = id,
+                  edad = wt_b / 12,
+                  paridad = ave(id, id, FUN = seq_along))
+
+plot_hst(hst, c(0.5, n + 0.5), n)
+
+```
+
+
+# Aggregating births into ASFRs
+
+The last step is to turn individual birth histories into an aggregate age-specific fertility schedule.
+
+> Exercise: Aggregate births into single-year ASFRs from age 10 to 49.
+
+```{r}
+births <- tabulate(#complete hint: hst$edad)
+fx_vec <- #complete
+
+out <- data.frame(age = 10:49,
+                  fx = fx_vec[11:50],
+                  row.names = NULL)
+
+plot(out$age, out$fx, type = "b", pch = 16,
+     xlab = "Age", ylab = "ASFR", bty = "n",
+     main = "ASFR from the small simulated cohort")
+
+
+```
+
+
+
+# Put the pieces into a function
+
+
+
+> Exercise: Create a function called `comfert_natural()` that receives the required inputs and returns a series of age-specific fertility rates.
+
+```{r}
+
+comfert_natural <- function(ini_c = 10000, # cohort size
+                            beta1 = 0.52, # fecundability coefficient
+                            beta2 = -0.05, # fecundability coefficient
+                            delta = 9, # post-partum amenorrhea duration
+                            mu_m = 20, # mean age at marriage
+                            sigma_m = 2.4) { # sd of age at marriage
+
+  # Fecundability.
+  a_s <- 
+  phi <- 
+  phi <- pmax(phi, 0)
+
+  # age at marriage.
+  sdlog <- 
+  meanlog <- 
+  wt_m <- 
+
+  # Individual exposure schedules.
+  phi_i <- 
+    
+  maxt <- max(lengths(phi_i))
+  wt_c <- integer(0L)
+
+  for (t in 1:maxt) {
+
+    phi_t <- 
+    ids <- 
+      
+    if (length(ids) != 0) {
+
+      wts <- 
+      wt_c <- c(wt_c, wts)
+
+      blk <- as.integer(round(9 + delta)) - 1L
+      phi_i[ids] <- lapply(phi_i[ids], function(x) {
+        x[t:min(length(x), t + blk)] <- NA
+        x
+      })
+    }
+  }
+
+  if (length(wt_c) == 0L) {
+    return(data.frame(age = 10:49, fx = 0))
+  }
+
+  age_birth <- 
+  births <- 
+  fx_vec <- 
+
+  out <- data.frame(age = 10:49, fx = fx_vec[11:50], row.names = NULL)
+  return(out)
+}
+
+```
+
+> Exercise: Call comfert natural with default param values and plot the results
+
+```{r}
+out <- comfert_natural()
+
+plot(out$age, out$fx, type = "p", lwd = 1, col = "black",
+     xlab = "Age", ylab = "ASFR", bty = "n")
+```
+
+
+
+> Exercise: Compare to Hutterites
+
+```{r}
+points(asfrs_ht$age[asfrs_ht$age %in% 10:49],
+       asfrs_ht$fx[asfrs_ht$age %in% 10:49],
+       pch = 19,
+       col = alpha("purple", 0.65))
+
+legend("topleft",
+       legend = c("Simple discrete-time model", "Hutterites"),
+       pch = c(1, 19),
+       col = c("black", alpha("purple", 0.65)),
+       bty = "n")
+```
+
+# Sensitivity Analysis
+
+The objective now is to understand the input-output mapping of the model. We vary one parameter at a time keeping the others fixed
+We focus on:
+
+  - mu_m: mean age at marriage
+  - delta: post-partum non-susceptible months
+
+```{r}
+# Color palettes in base R.
+pal_mu <- function(n) hcl.colors(n, palette = "Zissou1")
+pal_dl <- function(n) hcl.colors(n, palette = "TealGrn")
+```
+
+
+```{r}
+# Baseline scenario.
+asfr_base <- comfert_natural()
+
+```
+
+
+
+
+# Sensitivity to `mu_m`: mean age at marriage
+
+
+
+```{r}
+mu_m <- 20.3
+mu_grid <- seq(mu_m - 3, mu_m + 3, by = 1)
+
+asfr_mu_list <- lapply(mu_grid, function(m) comfert_natural(mu_m = m))
+
+fx_mu_mat <- do.call(cbind, lapply(asfr_mu_list, `[[`, "fx"))
+col_mu <- pal_mu(length(mu_grid))
+lbl_mu <- paste0("mu[m] = ", format(mu_grid, nsmall = 1))
+```
+
+ASFR overlays.
+```{r}
+plot(asfr_base$age, asfr_base$fx, type = "l", lwd = 3, col = "black",
+     xlab = "Age", ylab = "ASFR", bty = "n",
+     main = "ASFR when varying mean age at marriage")
+matlines(asfr_base$age, fx_mu_mat, lty = 1, lwd = 2, col = col_mu)
+legend("topright", bty = "n",
+       legend = c(paste0("base: mu[m] = ", format(mu_m, nsmall = 1)), lbl_mu),
+       lwd = c(3, rep(2, length(mu_grid))),
+       col = c("black", col_mu),
+       title = "mu_m")
+```
+
+
+> Exercise: Describe what you observe in the plot
+
+
+
+
+# Peak age vs. mean age at marriage.
+```{r}
+peak_mu <- sapply(asfr_mu_list, function(df) df$age[which.max(df$fx)])
+par(mar = c(4, 4, 2.5, 1))
+plot(mu_grid, peak_mu, type = "b", pch = 16, lwd = 2, bty = "n",
+     xlab = "Mean age at marriage", ylab = "Peak age",
+     main = "Peak age vs. mean age at marriage",
+     col = col_mu)
+abline(h = asfr_base$age[which.max(asfr_base$fx)], lty = 3, col = "grey60")
+
+```
+
+
+> Exercise: Describe what you observe in the plot
+
+
+
+
+
+# Sensitivity to `delta`: post-partum non-susceptibility
+
+```{r}
+delta <- 8.6
+delta_grid <- seq(4, 14, by = 2)
+
+asfr_dl_list <- lapply(delta_grid, function(d) comfert_natural(delta = d))
+
+fx_dl_mat <- do.call(cbind, lapply(asfr_dl_list, `[[`, "fx"))
+col_dl <- pal_dl(length(delta_grid))
+lbl_dl <- paste0("delta = ", delta_grid, " m")
+```
+
+ASFR overlays.
+
+```{r}
+plot(asfr_base$age, asfr_base$fx, type = "l", lwd = 3, col = "black",
+     xlab = "Age", ylab = "ASFR", bty = "n", ylim = c(0, 0.7),
+     main = "ASFR when varying post-partum non-susceptibility")
+matlines(asfr_base$age, fx_dl_mat, lty = 1, lwd = 2, col = col_dl)
+legend("topright", bty = "n",
+       legend = c(paste0("base: delta = ", format(delta, nsmall = 1), " m"), lbl_dl),
+       lwd = c(3, rep(2, length(delta_grid))),
+       col = c("black", col_dl),
+       title = "delta")
+```
+
+ 
+> Exercise: Describe what you observe in the plot
+
+
+# Peak age vs. post-partum non-susceptibility.
+```{r}
+peak_dl <- sapply(asfr_dl_list, function(df) df$age[which.max(df$fx)])
+par(mar = c(4, 4, 2.5, 1))
+plot(delta_grid, peak_dl, type = "b", pch = 16, lwd = 2, bty = "n",
+     xlab = "delta (months)", ylab = "Peak age", ylim = c(10,40),
+     main = "Peak age vs. post-partum non-susceptibility",
+     col = col_dl)
+abline(h = asfr_base$age[which.max(asfr_base$fx)], lty = 3, col = "grey60")
+
+```
+
+
+> Exercise: Describe what you observe in the plot
+
