@@ -1,11 +1,11 @@
 ---
-title: 'Microsimulation for epidemiologists'
-subtitle: "Lab 2: microsimulation simple"
+title: "Microsimulation for epidemiologists"
 author: "Henrik-Alexander Schubert"
 date: "2026-12-10"
 output:
-  #pdf_document: default
+  pdf_document: default
   html_document: default
+subtitle: 'Lab 2: microsimulation simple'
 editor_options:
   chunk_output_type: console
 ---
@@ -16,19 +16,19 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, eval = FALS
 
 # Introduction
 
-In this first lab we build reproductive histories in a natural fertility setting. The model is intentionally simple. For now, we assume one constant monthly probability of conception and a fixed non-susceptible interval after each birth. These strong assumptions make the mechanics transparent before we introduce age-specific fecundability and behavioural regulation in later labs.
+In this second lab, we build reproductive histories in a natural fertility setting. The model is intentionally simple. For now, we assume one constant monthly probability of conception and a fixed non-susceptible interval after each birth. These strong assumptions make the mechanics transparent before we introduce age-specific fecundability and behavioural regulation in later labs.
 
 We use the Hutterite fertility schedule as a visual benchmark. The Hutterites are a classic reference population for natural fertility.
 ```{r load_function}
 # Load the plotting functions
-source(file.path("..", "..", "common", "plot_fun.R")) 
+source(file.path("functions", "plot_fun.R")) 
 ```
 
 
 Load the Hutterite data:
 ```{r load_data}
 # Hutterite data
-asfrs_ht <- read.csv(file.path("..", "..", "data", "asfrs_ht.csv"), header = TRUE)
+asfrs_ht <- read.csv(file.path("data", "asfrs_ht.csv"), header = TRUE)
 ```
 
 Plot the Hutterite data:
@@ -69,8 +69,10 @@ When we simulate in R, we need to convert these values to meanlog and sdlog:
 If X ~ LogNormal(meanlog, sdlog), then log(X) ~ Normal(meanlog, sdlog). The desired mean mu_m and sd_m are on the original scale, not the log scale. Convert the desired original-scale mean mu_m and standard deviation sd_m int the corresponding meanlog and sdlog:
 
 $$  
-\textrm{mean} = log \left(\frac{\mu_m^2}{ \sqrt{\mu_m^2 + sd_m^2 } }\right) \\
+\bar{X} = log \left(\frac{\mu_m^2}{ \sqrt{\mu_m^2 + sd_m^2 } }\right)
+$$
 
+$$
 \sigma^2 = log \left(1 + \frac{\sigma^2}{\mu^2}\right)
 $$
 

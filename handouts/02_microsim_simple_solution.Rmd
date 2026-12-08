@@ -21,14 +21,14 @@ In this first lab we build reproductive histories in a natural fertility setting
 We use the Hutterite fertility schedule as a visual benchmark. The Hutterites are a classic reference population for natural fertility.
 ```{r load_function}
 # Load the plotting functions
-source(file.path("functions", "plot_fun.R")) 
+source(file.path("..", "functions", "plot_fun.R")) 
 ```
 
 
 Load the Hutterite data:
 ```{r load_data}
 # Hutterite data
-asfrs_ht <- read.csv(file.path("data", "asfrs_ht.csv"), header = TRUE)
+asfrs_ht <- read.csv(file.path("..", "data", "asfrs_ht.csv"), header = TRUE)
 ```
 
 Plot the Hutterite data:

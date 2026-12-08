@@ -1,10 +1,10 @@
 ###############################################################################
-# Microsimulation Methods in Demography: Fertility Applications               #
+# Microsimulation for Epidemiologistis: Advanced Microsimulation              #
 # R labs                                                                      #
 ###############################################################################
 
 #################
-# Lab 2, part 2 #
+# Lab 3 Advanced Microsimulation#
 #################
 
 source(file.path("functions", "plot_fun.R")) # plotting functions

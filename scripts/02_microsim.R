@@ -1,10 +1,10 @@
 ###############################################################################
-# Microsimulation Methods in Demography: Fertility Applications               #
+# Microsimulation for Epidemiologistis: Advanced Microsimulation              #
 # R labs                                                                      #
 ###############################################################################
 
 #########
-# Lab 1 #
+# Lab 2 Microsimulaiton #
 #########
 
 #########################################################

@@ -1,8 +1,8 @@
 ---
-title: 'Microsimulation Methods in Demography: Fertility application'
-subtitle: "Lab 2: Building the engine"
-author: "Daniel Ciganda, Henrik-Alexander Schubert, Julia Hellstrand, Facundo Morini"
-date: "2026-05-31"
+title: 'Microsimulation for epidemiologists'
+subtitle: "Lab 3: microsimulation advanced"
+author: "Henrik-Alexander Schubert"
+date: "2026-12-10"
 output:
   pdf_document: default
 editor_options:
@@ -68,7 +68,9 @@ beta2 <- -0.06
 > Exercise: Create `phi`, a vector with the monthly probability of conception from ages 10:50
 
 ```{r}
-phi <- NA
+# Create a vector of phi
+phi <- b1 * beta1 + b2 * beta2
+
 
 plot((0:(a_max - 1)) / 12, c(rep(0, a_min),phi), ylim = c(0, 0.25),
      xlab = "Age", ylab = "Monthly conception probability")
@@ -113,7 +115,8 @@ meanlog <- log(mu_m) - 0.5 * sdlog^2
 > Exercise: Simulate ages at marriage for 8 women, expressed in months. Use Integers.
 
 ```{r}
-wt_m <- 
+wt_m <- round(rlnorm(n, meanlog, sdlog) * 12L)
+hist(wt_m/12)
 ```
 
 
@@ -121,8 +124,8 @@ wt_m <-
 > Exercise: For the first woman, create the vector of monthly conception probabilities that starts at marriage.
 
 ```{r}
-
-phi_one <- 
+i <- 1
+phi_one <- phi[wt_m[i]:length(phi)]
   
 plot((wt_m[1]):(length(phi)) / 12, phi_one, type = "l", lwd = 3,
      xlab = "Age", ylab = "Monthly conception probability", bty = "n",
@@ -160,26 +163,25 @@ block_length <- as.integer(round(9 + delta)) - 1L
 ```{r}
 wt_c_one <- integer(0L)
 
-for (#complete) {
-  
+
+# Simulate
+for (t in seq_along(phi_one)) {
   # If this month is blocked, skip it.
-  if (#complete) {
+  if (is.na(phi_one[t])) {
     next
   }
-  
   # Bernoulli conception draw for this month.
-  if (#complete) {
-    
+  if (runif(1) < phi_one[t]) {
     # Convert exposure-month t to absolute month since birth.
-    wtc <- #complete
+    wtc <- wt_m[i] - 1L + t
     wt_c_one <- c(wt_c_one, wtc)
-    
     # Remove the woman from risk during pregnancy + post-partum
     # non-susceptibility.
-    
-    #complete <- NA
-  }
+    block_end <- min(length(phi_one), t + block_length)
+    phi_one[t:block_end] <- NA
+    }
 }
+
 
 ```
 
@@ -211,40 +213,49 @@ phi_i <- lapply(wt_m, function(x) phi[x:length(phi)])
 
 > Exercise: Inspect `phi_i`. What does each element contain? Why do the elements have different lengths?
 
+```{r}
+length(phi_i)
+
+lengths(phi_i)
+
+head(phi_i[[1]])
+```
+
 
 Now we loop over exposure time. At each time step, we draw conceptions for all women who are still in their exposure windows and not blocked.
 
 > Exercise: identify the woman with the longest exposure `maxt <- max(lengths(phi_i))`
 
 ```{r}
+maxt <- max(lengths(phi_i))
 id <- integer(0L)   # id of women who conceive
 wt_c <- integer(0L) # absolute conception month since birth
 
-
 for (t in 1:maxt) {
   
-  # Current probability for each woman. 
-  # Values beyond each woman's exposure window are NA and ignored by which().
-  phi_t <- vapply(phi_i, `[`, t, FUN.VALUE = numeric(1))
-  
-  # Women who conceive this month.
-  ids <- #complete
-  
-  if (length(ids) != 0) {
+    # Current probability for each woman.
+    # Values beyond each woman's exposure window are NA and ignored by which().
+    phi_t <- vapply(phi_i, `[`, t, FUN.VALUE = numeric(1))
     
-    # Absolute month of conception = marriage month - 1 + exposure-month offset.
-    wts <- #complete
-    id <- c(id, ids)
-    wt_c <- c(wt_c, wts)
+    # Women who conceive this month.
+    ids <- which(runif(n) < phi_t)
     
-    # After conception, block gestation plus post-partum non-susceptibility.
-    blk <- as.integer(round(9 + delta)) - 1L
-    phi_i[ids] <- lapply(phi_i[ids], function(x) {
+    if (length(ids) != 0) {
+      
+      # Absolute month of conception = marriage month - 1 + exposure-month offset.
+      wts <- wt_m[ids] - 1L + t
+      id <- c(id, ids)
+      wt_c <- c(wt_c, wts)
+      
+      # After conception, block gestation plus post-partum non-susceptibility.
+      blk <- as.integer(round(9 + delta)) - 1L
+      phi_i[ids] <- lapply(phi_i[ids], function(x) {
       x[t:min(length(x), t + blk)] <- NA
       x
-    })
-  }
+      })
+    }
 }
+
 ```
 
 
@@ -253,7 +264,7 @@ for (t in 1:maxt) {
 > Exercise: Convert conceptions to births.
 
 ```{r}
-wt_b <- #complete
+wt_b <- wt_c + 9L
 
 hst <- data.frame(id = id,
                   edad = wt_b / 12,
@@ -271,17 +282,18 @@ The last step is to turn individual birth histories into an aggregate age-specif
 > Exercise: Aggregate births into single-year ASFRs from age 10 to 49.
 
 ```{r}
-births <- tabulate(#complete hint: hst$edad)
-fx_vec <- #complete
+births <- tabulate(floor(hst$edad) + 1L, nbins = 50L)
+fx_vec <- births / n
 
+# Create a data.frame
 out <- data.frame(age = 10:49,
                   fx = fx_vec[11:50],
                   row.names = NULL)
 
+# Plot the results
 plot(out$age, out$fx, type = "b", pch = 16,
-     xlab = "Age", ylab = "ASFR", bty = "n",
-     main = "ASFR from the small simulated cohort")
-
+xlab = "Age", ylab = "ASFR", bty = "n",
+main = "ASFR from the small simulated cohort")
 
 ```
 
@@ -294,58 +306,55 @@ plot(out$age, out$fx, type = "b", pch = 16,
 > Exercise: Create a function called `comfert_natural()` that receives the required inputs and returns a series of age-specific fertility rates.
 
 ```{r}
-
 comfert_natural <- function(ini_c = 10000, # cohort size
                             beta1 = 0.52, # fecundability coefficient
                             beta2 = -0.05, # fecundability coefficient
                             delta = 9, # post-partum amenorrhea duration
                             mu_m = 20, # mean age at marriage
                             sigma_m = 2.4) { # sd of age at marriage
-
   # Fecundability.
-  a_s <- 
-  phi <- 
+  a_s <- (0:479) / 479
+  phi <- c(rep(0, 120), 3 * a_s * (1 - a_s) * (beta1 * (1 - a_s) + beta2 * a_s))
   phi <- pmax(phi, 0)
 
+  
   # age at marriage.
-  sdlog <- 
-  meanlog <- 
-  wt_m <- 
+  sdlog <- sqrt(log1p((sigma_m / mu_m)^2))
+  meanlog <- log(mu_m) - 0.5 * sdlog^2
+  wt_m <- round(rlnorm(ini_c, meanlog, sdlog) * 12L)
+  wt_m <- pmin(length(phi), pmax(1L, wt_m))
 
   # Individual exposure schedules.
-  phi_i <- 
-    
+  phi_i <- lapply(wt_m, function(x) phi[x:length(phi)])
   maxt <- max(lengths(phi_i))
   wt_c <- integer(0L)
-
   for (t in 1:maxt) {
-
-    phi_t <- 
-    ids <- 
-      
+    ids <- which(runif(ini_c) < vapply(phi_i, `[`, t, FUN.VALUE = numeric(1)))
     if (length(ids) != 0) {
-
-      wts <- 
+      wts <- (wt_m[ids] - 1L) + t
       wt_c <- c(wt_c, wts)
-
       blk <- as.integer(round(9 + delta)) - 1L
       phi_i[ids] <- lapply(phi_i[ids], function(x) {
-        x[t:min(length(x), t + blk)] <- NA
-        x
-      })
+      x[t:min(length(x), t + blk)] <- NA
+      x
+    })
+  }
+}
+    if (length(wt_c) == 0L) {
+      return(data.frame(age = 10:49, fx = 0))
     }
-  }
 
-  if (length(wt_c) == 0L) {
-    return(data.frame(age = 10:49, fx = 0))
-  }
-
-  age_birth <- 
-  births <- 
-  fx_vec <- 
-
-  out <- data.frame(age = 10:49, fx = fx_vec[11:50], row.names = NULL)
+  age_birth <- (wt_c + 9L) / 12
+  births <- tabulate(floor(age_birth) + 1L, nbins = 50L)
+  fx_vec <- births / ini_c
+  
+  
+  out <- data.frame(age = 10:49, 
+                    fx = fx_vec[11:50], 
+                    row.names = NULL)
+  
   return(out)
+  
 }
 
 ```

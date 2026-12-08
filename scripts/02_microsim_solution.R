@@ -206,7 +206,7 @@ ls_hst <- gen_hst(n = 8, fi = 0.2, delta = 11, mu_m = 20, sd_m = 1.6)
 # Plot the trajectories
 for (i in 1:length(ls_hst)) {
   plot_hst(ls_hst[[i]], c(0.5, n), n)
-  Sys.sleep(1)
+  Sys.sleep(0.2)
 }
 
 # Now let's generate the trajectories for a cohort of 1000 women

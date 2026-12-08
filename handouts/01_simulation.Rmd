@@ -1,40 +1,209 @@
 ---
-title: 'Microsimulation for epidemiologists'
-subtitle: "Lab 1: simulation"
+title: "Microsimulation for epidemiologists"
 author: "Henrik-Alexander Schubert"
 date: "2026-12-10"
 output:
+  pdf_document: default
   html_document:
     df_print: paged
+subtitle: 'Lab 1: simulation'
 editor_options:
   markdown:
     wrap: 72
+  chunk_output_type: console
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE, message = FALSE)
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, eval = FALSE)
+
 ```
 
 
 ```{r, warning=FALSE}
 library(tidyverse)
-
+library(stargazer)
+theme_set(theme_bw(base_family = "serif"))
 ```
 
 
+Setting up and running simulation studies are a ubiquitous task in applied statistics. In this handout, we will go through the basic simulation and sampling functions and prepare a small simulation study. Overall, the lab serves to warm up the fingers and to understand the approach of setting up simulations in R. This handout will assume a certain level of familiarity with statistics and causal inference. 
 
 
 
-Setting up and running simulation studies are a ubiquitous task in applied statistics. In this handout, I’ll write up a small simulation study to show how I usually approach setting them up in R. This handout will assume a certain level of familiarity with statistics and causal inference. I like to start by defining a bare-bones simulation function:
+## Core simulation function
+
+I like to start by defining a bare-bone simulation function, which consists of two parameters:
+
+  - `n_sim` = Number of simulations 
+  - `seed` = Seed specificies random number seed to use so that the function is reproducible.
+  
+This function will evolve with the simulation study. The core of the function looks as follows
+
 
 ```{r}
-simulate <- function(N, seed) {
+simulate <- function(n_sim, seed) {
   set.seed(seed)
 }
 ```
 
 ## Solving statistical problems with R
 
+There are mainly two ways of statistical simulation in R, either one uses random sampling or one uses random number generators. Those two options are the backbone or engine of any simulation study, including microsimulation.
+
+
+# Sampling for statistical simulation
+
+
+Random sampling requires the analyst to specify the number space. If you include each element only a single time in the number space and do not assign a probability distribition, each element has an equal probabilitz of being drawn. 
+
+```{r}
+# Define the number space of a diece
+diece <- 1:6
+
+
+# Roll the dice once
+sample(diece, 1)
+
+```
+
+Because, we want to allow for several rolls of the diece, we write a simulate function, that follows the structure of the bare-bone simulate function above.
+
+```{r}
+roll_die <- function(n_sim, seed = 1789) {
+  set.seed(seed)
+  sample(1:6, size = n_sim, replace = TRUE)
+}
+
+```
+
+Now, we can study how the number of repetitions affects the distribution. If the diece is fair, every event has the equal chance of 1/6. So, we want that each number pops up roughly 1/6 of the rolls.
+
+```{r}
+# Roll with different N_s
+N <- c(20, 100, 1000, 100000)
+
+# Run repeatedly
+res <- lapply(N, roll_die)
+
+# Create prob_table
+res <- lapply(res, function(x) prop.table(table(x)))
+names(res) <- N
+
+# Bind ros
+res <- bind_cols(res)
+
+# Create the dice number
+res$number <- 1:6
+```
+
+
+```{r, echo = FALSE}
+# Plot the result
+pivot_longer(data=res, cols = !number, names_to = "N", values_to = "prop") |> 
+  mutate(N = ordered(as.numeric(N))) |> 
+  ggplot(aes(x=as.factor(number), y = prop, group = N, fill = N)) +
+  geom_hline(yintercept = 1/6) +
+  geom_col(position = position_dodge()) +
+  scale_y_continuous("Proportion", labels = scales::percent, limits = c(0, 0.25), expand = c(0, 0)) +
+  scale_x_discrete("Dice number") +
+  theme(legend.position = "bottom")
+```
+
+### Excercises for random sampling
+
+
+To study random sampling in an applied setting, please solve the following problems with your neighbour.
+
+1. Pascal problem
+2. Monte-Hall problem
+
+
+#### 1. Pascal problem
+
+What is the probability that in 24 tries one rolls a double-six with two diece?
+
+```{r}
+# Write a function that simulates the pascal's problem, and run 1000 simulations to answer the question
+```
+
+
+
+#### 2. Monte-Hall problem
+
+A famous statistical problem is the Monte-Hall problem, which is often used to show students that humans struggle with grasping statistical problems intuitively.
+
+
+You are participant in a game show and you have only one game to win the jackpot. You win if you pick the door among a total of three doors, which has a car behind it. In the other two doors, there are only goats. You pick a door at random. Than, the showmaster Monte-Hall opens a different door with a goat behind it and asks you, do you stay with your choice or do you swap doors? 
+
+> Please provide the probability of winning when you stay with your first choice and when you swap using a simulation study.
+
+
+```{r}
+# Write a function that simulates the Monte-Hall's problem, and run 1000 simulations to answer the question
+
+```
+
+
+
+
+## Random number generator
+
+The alternative way of introducing stochasticity into a simulation study is to use random number generators. R has many in-build random number generators, which usually start with `r` followed by an abbreviation of the respective probability distribution. For example, one can draw random numbers following a uniform distribution using `runif()`. For the ubiquitous normal distribution, the command to draw random numbers is `rnorm`. 
+
+When drawing random numbers, one need to make the following decisions
+
+  - Which probability distribution: Normal, uniform, poisson, binomial or others
+  - Specify the number of draws: $N_sim$
+  - Specify distribution specific parameters: 
+      - Uniform: lower and upper bound
+      - Normal: mean and standard deviation
+
+For the microsimulation, we often simulate the occurance of a certain event given a certain probability that this event is happening. For example, how many people conceive a child in a month when fecundability, i.e. the monthly probability of conceiving, is 0.2 ($p=0.2$). Here, one can use a uniform distribution and check how many random numbers are below p.
+
+```{r}
+# Create the population
+n <- 100
+
+# Define the fecundability p
+p <- 0.2
+
+# Count the number of conceptions in the population
+mean(runif(n)<p)
+
+```
+
+### Excercise to random number generators
+
+#### 1. Uniform distribution: Infertility or Subfertility?
+
+In reproductive epidemiology,the peak fecundability is estimated to be around 0.2 in the population. Clinical infertility is defined as having not conceived after a year of trying without contraceptions. 
+
+> What is the probability of being defined as clinical infertility when having a peak fecundability?
+
+
+```{r}
+# Set the fecundability at 0.2
+fecundability <- 0.2
+
+# Write a function to simulate conceptions in a year for a population of 1000 individuals
+  
+```
+
+
+#### 2. Normal distribution: Taller men or women?
+
+
+In Denmark, adult mean height is roughly 181.4–181.9 cm for men and 167.2–169.5 cm for women, while standard deviation for adult human height typically sits around 6.5–7.6 cm (often cited around 6.6–7 cm for men and 6.5–7 cm for women in population studies).
+
+> What is the probability if men and women are matched randomly of having a woman that is taller than a man? Assume that height is normally distributed and that the average height among men is 181cm and among women is 168cm both with a standard deviation of 6.5cm.
+
+
+```{r}
+# Population size
+n <- 1000
+
+# Write a function to simulate men and women's heights
+```
 
 
 
@@ -44,19 +213,21 @@ simulate <- function(N, seed) {
 The simulation study will compare a naive estimator of an Average Treatment Effect vs. a simple parametric g-estimator. The first step in setting up a simulation study is deciding on a data generating process for the observed data. 
 
 
-This function will evolve with the simulation study, but at core it takes two arguments: N, the number of observations, and seed, the random number seed to use so that the function is reproducible.
-$\Omega = (X, A, Y)$ where $X$ is a covariate, X $X$ is a covariate, $A$ is a binary treatment indicator, and $Y$ is a continuous outcome.
 
-Further define the potential outcomes $Y(A)$ for $A \in {0,1}$ for the outcome under treatment $A=0$ and $A=1$. Then we can write the observed outcome as $Y=AY(1)+(1−A)$. Our target statistical parameter is the *average treatment effect* (ATE), defined as 
+$\Omega = (X, A, Y)$ where $X$ is a covariate, $X$ is a covariate, $A$ is a binary treatment indicator, and $Y$ is a continuous outcome.
+
+Further define the potential outcomes $Y(A)$ for $A \in [0,1]$ for the outcome under treatment $A=0$ and $A=1$. Then we can write the observed outcome as $Y=AY(1)+(1-A)$. Our target statistical parameter is the average treatment effect (ATE), defined as 
 
 $$
-\psi=E[Y(1)−Y(0)].
+\psi=E[Y(1)-Y(0)].
 $$
+
+
 
 Under standard assumptions, the ATE is identified as 
 
 $$
-\psi = E[E[Y\mid A=1, X] - E[Y\mid A=0, X]].
+\psi = E[E[Y \mid A=1, X]-E[Y\mid A=0, X]].
 $$
 
 
@@ -70,23 +241,20 @@ $$
 and
 
 $$
-
 A \mid X \sim Bernoulli \left( logit^{-1} ( \alpha X) \right),
-
 $$
 
 and
 
 
 $$
-Y \mid A, X \sim N( \beta_1 X + \beta_2 A, \sigma^2).
-
+Y \mid A, X \sim N( \beta_1 X + \beta_2 A, \sigma ^2).
 $$
 
-where $\alpha$, $\beta$, and $σ>0$ are parameters that we can use to control the
+where $\alpha$, $\beta$, and $\sigma >0$ are parameters that we can use to control the
 properties of the simulated data. Specifically, $\alpha$ controls the
 dependence of $A$ on $X$; we can use it to control the degree of covariate
-overlap in the treatment vs. control groups. The parameter $\beta_1$.
+overlap in the treatment vs. control groups. The parameter $\beta _1$.
 controls the strength of association between the covariate and the
 outcome, and controls the magnitude of the treatment effect. Finally,
 $\sigma$ controls the conditional variance of the outcome.
@@ -96,12 +264,11 @@ potential outcomes, if it’s feasible to do so. Based on the prior DGP,
 the conditional distributions of the potential outcomes are given by:
 
 $$
-Y(0)\mid X \sim N(\beta_1 X, \sigma^2),
+Y(0) \mid X \sim N(\beta _1 X, \sigma ^2),
 $$
 
 $$
-Y(1)\mid X \sim N( \beta_1 X + \beta_2, \sigma^2).
-
+Y(1) \mid X \sim N( \beta _1 X + \beta _2, \sigma ^2).
 $$
 
 Next, we want to fill out the simulate function to encode this data
@@ -133,7 +300,7 @@ potential outcomes – in reality, we would only get to see one (this is
 called the “fundamental problem of causal inference”).
 
 In the DGP we’re working with, it’s easy to read off the true value of
-the ATE parameter $\psi$: it is just $β_2$. In more complicated DGPs, it
+the ATE parameter $\psi$: it is just $\beta _2$. In more complicated DGPs, it
 can be more difficult (or impossible) to find a closed form solution for
 the true parameter value. A useful approach here is to estimate the
 value of the causal parameter by drawing a very large number of
@@ -222,7 +389,7 @@ fit <- function(data) {
 Now we’re finally ready to set up and run the actual study. We’ll set up
 a data frame that contains the simulated datasets. In this example, we
 simulate 100 datasets for every combination of sample sizes
-$N=\{50,100,250,500\}$ and parameters $\alpha \in \{0, 1, 2}$, $\beta_1=1$, $\beta_2=1$, and $\sigma=0.1$. As $\alpha$ increases, the degree of
+$N=[50,100,250,500]$ and parameters $\alpha \in [0, 1, 2]$, $\beta_1=1$, $\beta_2=1$, and $\sigma=0.1$. As $\alpha$ increases, the degree of
 covariate overlap between the treatment and control group will decrease,
 so this simulation will help us understand how the estimators behave
 under increasingly severe violations of positivity.
@@ -288,11 +455,10 @@ We can format this into an HTML table and clean up the precision of the estimate
 
 ```{r}
 simulation_table %>%
-  mutate_at(vars(`g-computation`, naive), scales::number_format(accuracy = 0.001)) %>%
-  knitr::kable()
+  mutate_at(vars(`g-computation`, naive), scales::number_format(accuracy = 0.001))
 ```
 
-From these results, we can see that the bias of the naive estimator is zero if there is no confounding between $X$ and $A$ (that is, when $α=0$). For larger values of α, the bias of the naive method increases.
+From these results, we can see that the bias of the naive estimator is zero if there is no confounding between $X$ and $A$ (that is, when $\alpha=0$). For larger values of $\alpha$, the bias of the naive method increases.
 
 On the other hand, the parametric g-computation method has low bias in all settings. This is not surprising, as the parametric model in the g-computation is correctly specified.
 
@@ -306,3 +472,4 @@ This setup can be extended to handle more complicated scenarios. If the estimato
 
 For very computationally intensive estimators, it’s often necessary to move to a high-performance computing cluster. This setup can be
 generalized to that case, where the R script is executed with various settings passed by environment variables by the cluster scheduler.
+
