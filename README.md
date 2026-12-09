@@ -5,7 +5,7 @@
 
 ## Overview
 
-This repository contains materials and resources for a one-day workshop on microsimulation methods in demographic and fertility research, held at Aarhus University on December 9, 2026. The workshop was led by Dr. Henrik-Alexander Schubert, Research Scientist at the Max Planck Institute for Demographic Research in Rostock, Germany, and a member of the European research project BIOSFER.
+This repository contains materials and resources for a one-day workshop on microsimulation methods in demographic and fertility research, held at Aarhus University on December 9, 2026. The workshop was led by Henrik-Alexander Schubert, Research Scientist at the Max Planck Institute for Demographic Research in Rostock, Germany, and a member of the European research project BIOSFER.
 
 ## Workshop Program
 
@@ -16,7 +16,7 @@ This repository contains materials and resources for a one-day workshop on micro
 - **14:00-14:45**: Extensions of microsimulation methods
 - **14:45-15:15**: Coffee/tea & cake
 - **15:15-16:00**: Lab 2 & conclusions
-- **Optional**: Workshop in microsimulation (room 1260-310) – Dr. Schubert available for hands-on support with implementing microsimulations in R
+- **Optional 9-11 on the 9.12.2026**: Workshop in microsimulation (room 1260-310) – Schubert available for hands-on support with implementing microsimulations in R
 
 ## Directory Structure
 
